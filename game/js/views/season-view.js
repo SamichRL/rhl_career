@@ -4,14 +4,21 @@ import { getPlayerTier } from "./player-card.js";
 import { createTeamLogo } from "./team-logo.js";
 import { createBracketView } from "./bracket-view.js";
 import { renderStandings } from "./standings-view.js";
+import { getUserSectionStatus } from "../season-engine.js";
 
 export function createSeasonView(elements, teamsByName) {
   const renderBracket = createBracketView(elements);
   function renderChampion(season) {
     const champion = getChampion(season);
-    elements.championBanner.hidden = !champion;
-    if (!champion) return;
+    elements.championBanner.hidden = !champion && season.stage !== "complete";
+    if (!champion && season.stage !== "complete") return;
     elements.championBanner.replaceChildren();
+    if (!champion) {
+      const message = document.createElement("span");
+      message.textContent = `${getFinishDescription(season)} Your season is complete.`;
+      elements.championBanner.append(message);
+      return;
+    }
     const logo = createTeamLogo(champion);
     if (logo) elements.championBanner.append(logo);
     const message = document.createElement("span");
@@ -110,7 +117,9 @@ export function createSeasonView(elements, teamsByName) {
     elements.weekDescription.classList.remove("error");
     elements.advanceButton.disabled = round.resultsReady;
     elements.advanceButton.textContent = round.resultsReady
-      ? getNextSimulationLabel(round, season)
+      ? getUserSectionStatus(season) === "eliminated"
+        ? "Simulate remaining"
+        : getNextSimulationLabel(round, season)
       : round.stage === "league_play"
         ? `Simulate week ${season.currentWeek + 1}`
         : ["regional_playoffs", "regional_lcq", "international_groups", "international_championship"].includes(round.stage)

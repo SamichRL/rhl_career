@@ -28,7 +28,8 @@ export function createSeason(setup) {
     internationalGroups: null,
     championshipBracket: null,
     qualificationTiebreakWins: {},
-    championId: null
+    championId: null,
+    finalPlacement: null
   };
 }
 
@@ -171,6 +172,56 @@ export function continueSeason(season, random = Math.random) {
     advanceFromInternationalChampionship(season);
   }
   return season.stage;
+}
+
+export function finishCurrentSection(season, random = Math.random) {
+  const stage = season.stage;
+  while (season.stage === stage && season.stage !== "complete") {
+    const round = getCurrentRound(season);
+    if (!round) break;
+    if (!round.resultsReady) simulateCurrentStep(season, random);
+    continueSeason(season, random);
+  }
+  return season.stage;
+}
+
+export function getUserSectionStatus(season) {
+  const userId = season.userTeamId;
+  const stage = season.stage;
+  const userMatches = (round) => round?.matches.filter((match) =>
+    match.teamAId === userId || match.teamBId === userId
+  ) ?? [];
+  const played = [...season.history, ...(season.activeRound?.resultsReady ? [season.activeRound] : [])]
+    .filter((round) => round.stage === stage)
+    .flatMap(userMatches);
+  const losses = played.filter((match) => match.result?.loserId === userId).length;
+
+  if (stage === "regional_playoffs") return losses >= 2 ? "eliminated" : "active";
+  if (stage === "regional_lcq") {
+    const upper = played.find((match) => match.key === "upper_final");
+    if (upper?.result?.winnerId === userId) return "qualified";
+    const lowerSemiLoss = played.some((match) => match.key === "lower_semi" && match.result?.loserId === userId);
+    const lowerFinalLoss = played.some((match) => match.key === "lower_final" && match.result?.loserId === userId);
+    return lowerSemiLoss || lowerFinalLoss ? "eliminated" : "active";
+  }
+  if (stage === "international_groups") {
+    const lowerFinal = played.find((match) => match.key.includes("lower_final"));
+    return lowerFinal?.result?.loserId === userId ? "eliminated" : "active";
+  }
+  if (stage === "international_championship") {
+    const outMatch = played.some((match) =>
+      ["international_lower_qf_1", "international_lower_qf_2", "international_lower_semi", "international_lower_final"]
+        .includes(match.key) && match.result?.loserId === userId
+    );
+    return losses >= 2 || outMatch ? "eliminated" : "active";
+  }
+  return "active";
+}
+
+export function completeSeasonEarly(season) {
+  season.stage = "complete";
+  season.finalPlacement = "eliminated";
+  season.activeRound = null;
 }
 
 export function advanceToNextUserMatch(season, random = Math.random) {

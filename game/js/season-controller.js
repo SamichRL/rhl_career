@@ -5,7 +5,11 @@ import {
   createSeason,
   getDefaultTeams,
   getCurrentRound,
-  simulateCurrentStep
+  getStandings,
+  simulateCurrentStep,
+  finishCurrentSection,
+  getUserSectionStatus,
+  completeSeasonEarly
 } from "./season-engine.js";
 
 export function createSeasonController({
@@ -82,6 +86,40 @@ export function createSeasonController({
     ].includes(stage);
   }
 
+  function routeAfterSection(season, completedStage) {
+    const userId = season.userTeamId;
+    if (completedStage === "league_play" || completedStage === "league_tiebreak") {
+      const region = season.teams.find((team) => team.id === userId)?.region;
+      const standing = getStandings(season, region).findIndex((team) => team.id === userId);
+      if (standing >= 4 && standing < 6) {
+        finishCurrentSection(season);
+        return;
+      }
+      if (standing >= 6) completeSeasonEarly(season);
+      return;
+    }
+    if (completedStage === "regional_playoffs") {
+      const region = season.teams.find((team) => team.id === userId)?.region;
+      if (season.regionalBrackets[region]?.finalists.includes(userId)) {
+        finishCurrentSection(season);
+        return routeAfterSection(season, "regional_lcq");
+      }
+      if (!season.lcqBrackets[region] || !["thirdPlaceId", "fourthPlaceId", "fifthPlaceId", "sixthPlaceId"]
+        .some((key) => season.lcqBrackets[region][key] === userId)) completeSeasonEarly(season);
+      return;
+    } else if (completedStage === "regional_lcq") {
+      const region = season.teams.find((team) => team.id === userId)?.region;
+      if (season.regionalBrackets[region]?.finalists.includes(userId)) return;
+      if (season.lcqBrackets[season.teams.find((team) => team.id === userId)?.region]?.qualifiers.includes(userId)) return;
+      completeSeasonEarly(season);
+      return;
+    } else if (completedStage === "international_groups") {
+      const group = ["A", "B"].find((name) => season.internationalGroups?.[name]?.includes(userId));
+      if (!group || season.internationalGroups.placements[group]?.fourth === userId) completeSeasonEarly(season);
+      return;
+    }
+  }
+
   function advanceSeason() {
     const season = getSeason();
     if (!season) return;
@@ -89,31 +127,31 @@ export function createSeasonController({
     try {
       const round = getCurrentRound(season);
       if (round.resultsReady) {
-        const leavingLeaguePlay = round.stage === "league_play" || round.stage === "league_tiebreak";
+        const completedStage = season.stage;
+        const status = getUserSectionStatus(season);
+        if (status === "eliminated" || status === "qualified") {
+          finishCurrentSection(season);
+          routeAfterSection(season, completedStage);
+          seasonView(season, { updateStandings: false });
+          return;
+        }
         continueSeason(season);
-        if (leavingLeaguePlay && season.stage === "regional_playoffs") {
+        if (completedStage !== season.stage && ["regional_playoffs", "regional_lcq", "international_groups"].includes(completedStage)) {
+          routeAfterSection(season, completedStage);
           seasonView(season, { updateStandings: false });
           return;
         }
-        if (season.stage === "regional_lcq" && season.stageRoundIndex === 0) {
-          const userRegion = season.teams.find((team) => team.id === season.userTeamId)?.region;
-          const finalists = season.regionalBrackets[userRegion]?.finalists ?? [];
-          if (finalists.includes(season.userTeamId)) {
-            while (season.stage === "regional_lcq") {
-              simulateCurrentStep(season);
-              continueSeason(season);
-            }
-            seasonView(season, { updateStandings: false });
-            return;
-          }
+        if (completedStage === "league_play" && season.stage === "regional_playoffs") {
+          routeAfterSection(season, completedStage);
           seasonView(season, { updateStandings: false });
           return;
         }
-        if (season.stage === "international_groups" && season.stageRoundIndex === 0) {
+        if (completedStage === "league_play" && season.stage === "league_tiebreak") {
           seasonView(season, { updateStandings: false });
           return;
         }
-        if (season.stage === "international_championship" && season.stageRoundIndex === 0) {
+        if (completedStage === "league_tiebreak" && season.stage === "regional_playoffs") {
+          routeAfterSection(season, completedStage);
           seasonView(season, { updateStandings: false });
           return;
         }
