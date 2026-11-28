@@ -4,6 +4,7 @@ import { createTeamLogo } from "./team-logo.js";
 function createStandingsGroup(region, userRegion) {
   const group = document.createElement("section");
   group.className = "standings-group";
+  group.dataset.region = region;
   if (region === userRegion) group.classList.add("user-region");
   const heading = document.createElement("h3");
   heading.className = "region";
@@ -86,6 +87,8 @@ function updateGroup(state, region, season) {
 
 export function renderStandings(season, standingsContainer) {
   const userTeam = season.teams.find((team) => team.id === season.userTeamId);
+  if (userTeam?.region) standingsContainer.dataset.userRegion = userTeam.region;
+  else delete standingsContainer.dataset.userRegion;
   if (!standingsContainer.standingsGroups) {
     standingsContainer.standingsGroups = new Map(
       ["NA", "EU"].map((region) => [region, createStandingsGroup(region, userTeam.region)])
@@ -95,6 +98,7 @@ export function renderStandings(season, standingsContainer) {
     );
   }
   for (const [region, state] of standingsContainer.standingsGroups) {
+    state.group.classList.toggle("user-region", region === userTeam?.region);
     updateGroup(state, region, season);
   }
 }

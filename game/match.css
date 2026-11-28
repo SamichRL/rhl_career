@@ -11,6 +11,8 @@
     .match-card-compact { gap: 0; padding: 7px 9px; }
     .match-card-compact .match-label { padding: 0 0 3px; font-size: 9px; text-transform: none; }
     .match-compact-team { display: flex; min-width: 0; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding: 2px 0; }
+    .match-compact-team.is-user-team { position: relative; isolation: isolate; }
+    .match-compact-team.is-user-team::before { position: absolute; z-index: -1; inset: 0 -5px; border-radius: 4px; background: linear-gradient(90deg, transparent, #285b535c 12%, #24504768 40%, #203d3d55 78%, transparent); content: ""; pointer-events: none; }
     .match-compact-team .team-logo { width: 18px; height: 18px; }
     .match-compact-team strong { overflow: hidden; flex: 1; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
     .match-compact-score { min-width: 18px; color: var(--gold); font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }

@@ -24,6 +24,7 @@
 
 @media (max-width: 720px) {
       #standings { grid-template-columns: 1fr; }
-      .standings-group:not(.user-region) { display: none; }
+      #standings[data-user-region="NA"] .standings-group[data-region="EU"],
+      #standings[data-user-region="EU"] .standings-group[data-region="NA"] { display: none; }
       th, td { padding: 8px 4px; }
 }

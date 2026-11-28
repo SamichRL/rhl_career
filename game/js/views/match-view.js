@@ -138,6 +138,7 @@ export function createMatchCard(match, season, {
     for (const [team, wins] of [[leftTeam, leftWins], [rightTeam, rightWins]]) {
       const row = document.createElement("div");
       row.className = "match-compact-team";
+      if (team.isUserTeam) row.classList.add("is-user-team");
       const logo = createTeamLogo(team);
       if (logo) row.append(logo);
       const name = document.createElement("strong");
