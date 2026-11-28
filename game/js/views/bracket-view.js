@@ -47,7 +47,7 @@ export function createBracketView(elements) {
         });
       }
     });
-    elements.bracketContent.querySelectorAll(".bracket-regional-playoffs .bracket-layout").forEach((layout) => {
+    elements.bracketContent.querySelectorAll(".bracket-regional-playoffs .bracket-layout, .bracket-international-championship .bracket-layout").forEach((layout) => {
       let svg = layout.querySelector(":scope > .bracket-final-connections");
       if (!svg) {
         svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -363,10 +363,13 @@ export function createBracketView(elements) {
     destination.append(...destinationCards);
     const layout = document.createElement("div");
     layout.className = "bracket-layout";
+    const hasDestination = Boolean(destinationTitle) || destinationRoutes.length > 0 || destinationCards.length > 0;
     if (destinationCards.some((card) => card.classList.contains("match-card"))) {
       layout.classList.add("bracket-layout-with-match-destination");
     }
-    layout.append(lanes, destination);
+    if (!hasDestination) layout.classList.add("bracket-layout-without-destination");
+    layout.append(lanes);
+    if (hasDestination) layout.append(destination);
     section.append(heading, layout);
     return section;
   }
@@ -463,18 +466,9 @@ export function createBracketView(elements) {
         ])
       ],
       [],
-      "International Qualifiers",
+      null,
       [],
-      [
-        createBracketOutcomeCard(
-          "Upper Final Qualifier",
-          outcome("upper_final", "winner", "Winner of Upper Final")
-        ),
-        createBracketOutcomeCard(
-          "Lower Final Qualifier",
-          outcome("lower_final", "winner", "Winner of Lower Final")
-        )
-      ]
+      []
     );
     section.classList.add("bracket-regional-lcq");
     section.dataset.region = region;
@@ -505,7 +499,7 @@ export function createBracketView(elements) {
         ]),
         createBracketColumn([
           createBracketMatchCard({
-            stage, key: upperFinalKey, group: groupName, label: "Upper Final · 1st / 2nd",
+            stage, key: upperFinalKey, group: groupName, label: "Upper Final",
             teamAName: outcome(firstSemiKey, "winner", "Winner of Semi 1"),
             teamBName: outcome(secondSemiKey, "winner", "Winner of Semi 2")
           })
@@ -514,21 +508,16 @@ export function createBracketView(elements) {
       [
         createBracketColumn([
           createBracketMatchCard({
-            stage, key: lowerFinalKey, group: groupName, label: "Lower Final · 3rd / 4th",
+            stage, key: lowerFinalKey, group: groupName, label: "Lower Final",
             teamAName: outcome(firstSemiKey, "loser", "Loser of Semi 1"),
             teamBName: outcome(secondSemiKey, "loser", "Loser of Semi 2")
           })
         ])
       ],
       [],
-      "Group Placements",
+      null,
       [],
-      [
-        createBracketOutcomeCard("1st Place", outcome(upperFinalKey, "winner", "Winner of Upper Final")),
-        createBracketOutcomeCard("2nd Place", outcome(upperFinalKey, "loser", "Loser of Upper Final")),
-        createBracketOutcomeCard("3rd Place", outcome(lowerFinalKey, "winner", "Winner of Lower Final")),
-        createBracketOutcomeCard("4th Place", outcome(lowerFinalKey, "loser", "Loser of Lower Final"))
-      ]
+      []
     );
     section.classList.add("bracket-international-group");
     section.dataset.group = groupName;
