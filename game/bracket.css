@@ -4,10 +4,13 @@
     .bracket-section + .bracket-section { margin-top: 22px; }
     .regional-playoffs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px; }
     .regional-playoffs-grid > .bracket-section + .bracket-section { margin-top: 0; }
+    .international-groups-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px; }
+    .international-groups-grid > .bracket-section + .bracket-section { margin-top: 0; }
     .bracket-section h3 { margin-bottom: 10px; color: var(--accent); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
-    .bracket-layout { position: relative; display: grid; grid-template-columns: minmax(250px, 1fr) 205px; gap: 18px; overflow-x: auto; padding: 4px 0 12px; }
+    .bracket-layout { position: relative; display: grid; grid-template-columns: max-content 205px; gap: 18px; overflow-x: auto; padding: 4px 0 12px; }
     .bracket-layout-with-match-destination,
     .bracket-regional-playoffs .bracket-layout { grid-template-columns: max-content 90px; }
+    .bracket-international-championship .bracket-destination { width: 90px; min-width: 90px; border-left: 0; padding-left: 0; }
     .bracket-regional-playoffs .bracket-destination { min-width: 0; width: 90px; border-left: 0; padding-left: 0; }
     .bracket-lanes { display: grid; align-content: center; gap: 10px; }
     .bracket-lane { display: grid; gap: 7px; padding: 4px 0; }
@@ -45,12 +48,18 @@
       white-space: nowrap;
     }
     .bracket-team.winner { color: var(--accent); font-weight: 750; }
+    .bracket-outcome-team { justify-content: flex-start; align-items: center; }
     .bracket-team span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bracket-team span:last-child { color: var(--gold); font-weight: 800; }
     .bracket-waiting { color: var(--muted); font-style: italic; }
 
 @media (max-width: 720px) {
       .regional-playoffs-grid { grid-template-columns: 1fr; }
+      .international-groups-grid { grid-template-columns: 1fr; }
       #bracket-content[data-user-region="NA"] .bracket-regional-playoffs[data-region="EU"],
-      #bracket-content[data-user-region="EU"] .bracket-regional-playoffs[data-region="NA"] { display: none; }
+      #bracket-content[data-user-region="EU"] .bracket-regional-playoffs[data-region="NA"],
+      #bracket-content[data-user-region="NA"] .bracket-regional-lcq[data-region="EU"],
+      #bracket-content[data-user-region="EU"] .bracket-regional-lcq[data-region="NA"],
+      #bracket-content[data-user-group="A"] .bracket-international-group[data-group="B"],
+      #bracket-content[data-user-group="B"] .bracket-international-group[data-group="A"] { display: none; }
 }

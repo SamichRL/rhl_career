@@ -25,6 +25,7 @@ const teamSelect = document.querySelector("#team-select");
 const startButton = document.querySelector("#start-button");
 const temporaryRocketShortcut = document.querySelector("#temporary-rocket-shortcut");
 const temporaryHockeyShortcut = document.querySelector("#temporary-hockey-shortcut");
+const temporaryLeagueShortcut = document.querySelector("#temporary-league-shortcut");
 const advanceButton = document.querySelector("#advance-button");
 const seasonTitle = document.querySelector("#season-title");
 const weekDescription = document.querySelector("#week-description");
@@ -147,5 +148,6 @@ startButton.addEventListener("click", seasonController.startSeason);
 advanceButton.addEventListener("click", seasonController.advanceSeason);
 temporaryRocketShortcut.addEventListener("click", () => seasonController.startPresetSeason());
 temporaryHockeyShortcut.addEventListener("click", () => seasonController.startPresetSeason({ toRegionals: true }));
+temporaryLeagueShortcut.addEventListener("click", () => seasonController.startPresetSeason({ toInternationalPlayoffs: true }));
 
 loadPlayers();

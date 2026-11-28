@@ -64,7 +64,20 @@ export function createSeasonView(elements, teamsByName) {
       const nextWeek = season.currentWeek + 2;
       return nextWeek <= season.leagueWeeks.length
         ? `Simulate week ${nextWeek}`
-        : "Continue to regionals";
+        : "Regional Playoffs";
+    }
+    if (round.stage === "regional_playoffs" && season.stageRoundIndex === 3) {
+      const userQualifiedDirectly = round.matches.some((match) =>
+        match.key === "regional_grand_final" &&
+        (match.teamAId === season.userTeamId || match.teamBId === season.userTeamId)
+      );
+      return userQualifiedDirectly ? "International Group Stages" : "Last Chance Quals";
+    }
+    if (round.stage === "regional_lcq" && season.stageRoundIndex === 1) {
+      return "International Group Stages";
+    }
+    if (round.stage === "international_groups" && season.stageRoundIndex === 1) {
+      return "International Playoffs";
     }
     if (
       round.stage === "international_championship" &&
@@ -100,14 +113,35 @@ export function createSeasonView(elements, teamsByName) {
       ? getNextSimulationLabel(round, season)
       : round.stage === "league_play"
         ? `Simulate week ${season.currentWeek + 1}`
-        : round.stage === "regional_playoffs"
+        : ["regional_playoffs", "regional_lcq", "international_groups", "international_championship"].includes(round.stage)
           ? "Simulate next round"
           : "Simulate your match";
+    if (round.resultsReady && userMatches.length === 0) {
+      if (updateStandingsAfterAnimation) {
+        const bracketAnimationScheduled = renderBracket(season, { animateAdvancement: true });
+        window.setTimeout(() => renderStandings(season, elements.standings), 500);
+        if (bracketAnimationScheduled) {
+          window.setTimeout(() => { elements.advanceButton.disabled = false; }, 3000);
+        } else {
+          elements.advanceButton.disabled = false;
+        }
+      }
+      return;
+    }
     elements.weekMatches.replaceChildren(...userMatches.map((match) => createMatchCard(match, season, {
       animate: round.resultsReady,
       onAnimationComplete: () => {
         if (updateStandingsAfterAnimation) {
+          const bracketAnimationScheduled = renderBracket(season, { animateAdvancement: true });
+          if (bracketAnimationScheduled) {
+            window.setTimeout(() => { elements.advanceButton.disabled = false; }, 3000);
+          } else {
+            elements.advanceButton.disabled = false;
+          }
+        }
+        if (updateStandingsAfterAnimation) {
           window.setTimeout(() => renderStandings(season, elements.standings), 500);
+          return;
         }
         elements.advanceButton.disabled = false;
       }
@@ -115,6 +149,11 @@ export function createSeasonView(elements, teamsByName) {
   }
   function renderSeason(season, { updateStandings = true, updateStandingsAfterAnimation = false } = {}) {
     const userTeam = season.teams.find((team) => team.id === season.userTeamId);
+    const standingsPanel = elements.standings.closest(".columns");
+    standingsPanel?.classList.toggle(
+      "is-hidden",
+      season.stage !== "league_play" && season.stage !== "league_tiebreak"
+    );
     elements.seasonTitle.replaceChildren();
     elements.seasonTitle.classList.add("season-title-layout");
     const identity = document.createElement("span");
@@ -160,7 +199,10 @@ export function createSeasonView(elements, teamsByName) {
     elements.seasonTitle.append(identity, playerStrip);
     if (updateStandings) renderStandings(season, elements.standings);
     renderChampion(season);
-    renderBracket(season);
+    const round = season.stage === "complete" ? null : getCurrentRound(season);
+    renderBracket(season, {
+      deferUpdate: Boolean(updateStandingsAfterAnimation && round?.resultsReady)
+    });
     renderCurrentRound(season, { updateStandingsAfterAnimation });
   }
   return renderSeason;

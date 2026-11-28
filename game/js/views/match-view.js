@@ -139,13 +139,14 @@ export function createMatchCard(match, season, {
       const row = document.createElement("div");
       row.className = "match-compact-team";
       if (team.isUserTeam) row.classList.add("is-user-team");
+      if (team.id) row.dataset.teamId = team.id;
       const logo = createTeamLogo(team);
       if (logo) row.append(logo);
       const name = document.createElement("strong");
       name.textContent = getShortTeamName(team.name);
       const score = document.createElement("span");
       score.className = "match-compact-score";
-      score.textContent = wins ?? 0;
+      score.textContent = wins ?? "";
       row.append(name, score);
       card.append(row);
     }

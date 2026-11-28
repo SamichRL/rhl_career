@@ -116,8 +116,10 @@ export function createBracketView(elements) {
     group = null
   }) {
     const match = findBracketMatch(stage, key, region, group);
-    const resolvedTeamAId = match?.teamAId ?? teamAId;
-    const resolvedTeamBId = match?.teamBId ?? teamBId;
+    const resolvedTeamAId = match?.teamAId ?? teamAId ??
+      season.teams.find((team) => team.name === teamAName)?.id ?? null;
+    const resolvedTeamBId = match?.teamBId ?? teamBId ??
+      season.teams.find((team) => team.name === teamBName)?.id ?? null;
     const resolvedTeamA = getTeamName(resolvedTeamAId, teamAName);
     const resolvedTeamB = getTeamName(resolvedTeamBId, teamBName);
     const bestOf = stage === "international_championship" ||
@@ -140,13 +142,138 @@ export function createBracketView(elements) {
       season.activeRound?.resultsReady &&
       season.activeRound.matches.includes(match)
     );
-    return createMatchCard(cardMatch, season, {
+    const card = createMatchCard(cardMatch, season, {
       compact: true,
       animate,
       fallbackTeamAName: resolvedTeamA,
       fallbackTeamBName: resolvedTeamB,
       fallbackRegion: region ?? ""
     });
+    card.dataset.stage = stage;
+    card.dataset.matchKey = key;
+    if (region) card.dataset.region = region;
+    if (group) card.dataset.group = group;
+    return card;
+  }
+  function getCardKey(card) {
+    return [card.dataset.stage, card.dataset.matchKey, card.dataset.region, card.dataset.group].join("|");
+  }
+  function getBracketAdvancePaths(nextSeason) {
+    const stage = nextSeason.activeRound?.stage;
+    const roundIndex = nextSeason.stageRoundIndex;
+    const paths = [];
+    const add = (fromKey, outcome, toKey, region = null, group = null) => {
+      paths.push({ stage, fromKey, outcome, toKey, region, group });
+    };
+    if (stage === "regional_playoffs") {
+      ["NA", "EU"].forEach((region) => {
+        if (roundIndex === 0) {
+          [1, 2].forEach((semi) => {
+            add(`upper_semi_${semi}`, "winner", "winners_final", region);
+            add(`upper_semi_${semi}`, "loser", "losers_semi", region);
+          });
+        } else if (roundIndex === 1) {
+          add("winners_final", "winner", "regional_grand_final", region);
+          add("winners_final", "loser", "losers_final", region);
+          add("losers_semi", "winner", "losers_final", region);
+        } else if (roundIndex === 2) {
+          add("losers_final", "winner", "regional_grand_final", region);
+        }
+      });
+    } else if (stage === "regional_lcq" && roundIndex === 0) {
+      ["NA", "EU"].forEach((region) => {
+        add("upper_final", "loser", "lower_final", region);
+        add("lower_semi", "winner", "lower_final", region);
+      });
+    } else if (stage === "international_groups" && roundIndex === 0) {
+      ["A", "B"].forEach((group) => {
+        [1, 2].forEach((semi) => {
+          add(`group_${group}_upper_semi_${semi}`, "winner", `group_${group}_upper_final`, null, group);
+          add(`group_${group}_upper_semi_${semi}`, "loser", `group_${group}_lower_final`, null, group);
+        });
+      });
+    } else if (stage === "international_championship") {
+      if (roundIndex === 0) {
+        add("international_upper_final", "winner", "international_grand_final");
+        add("international_upper_final", "loser", "international_lower_final");
+        add("international_lower_qf_1", "winner", "international_lower_semi");
+        add("international_lower_qf_2", "winner", "international_lower_semi");
+      } else if (roundIndex === 1) {
+        add("international_lower_semi", "winner", "international_lower_final");
+      } else if (roundIndex === 2) {
+        add("international_lower_final", "winner", "international_grand_final");
+      }
+    }
+    return paths;
+  }
+  function animateBracketAdvancement(previousRows, nextSeason) {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || !nextSeason.activeRound) return false;
+    const moves = [];
+    const cards = [...elements.bracketContent.querySelectorAll(".match-card")];
+    const paths = getBracketAdvancePaths(nextSeason);
+    paths.forEach(({ stage, fromKey, outcome, toKey, region, group }) => {
+      const sourceMatch = nextSeason.activeRound.matches.find((match) =>
+        match.key === fromKey && (match.region || null) === region && (match.group || null) === group
+      );
+      const teamId = sourceMatch?.result?.[`${outcome}Id`];
+      if (!teamId) return;
+      const sourceCard = cards.find((card) =>
+        card.dataset.stage === stage && card.dataset.matchKey === fromKey &&
+        (card.dataset.region || null) === region && (card.dataset.group || null) === group
+      );
+      const targetCard = cards.find((card) =>
+        card.dataset.stage === stage && card.dataset.matchKey === toKey &&
+        (card.dataset.region || null) === region && (card.dataset.group || null) === group
+      );
+      const sourceRow = [...(sourceCard?.querySelectorAll(".match-compact-team") ?? [])]
+        .find((row) => row.dataset.teamId === teamId);
+      const targetRow = [...(targetCard?.querySelectorAll(".match-compact-team") ?? [])]
+        .find((row) => row.dataset.teamId === teamId);
+      if (!sourceRow || !targetRow) return;
+      const sourceBounds = sourceRow.getBoundingClientRect();
+      const targetBounds = targetRow.getBoundingClientRect();
+      if (!sourceBounds.width || !targetBounds.width) return;
+      const moving = document.createElement("span");
+      moving.className = "bracket-team-flight";
+      const logo = sourceRow.querySelector(".team-logo");
+      const name = sourceRow.querySelector("strong");
+      if (logo) moving.append(logo.cloneNode(true));
+      if (name) moving.append(name.cloneNode(true));
+      targetRow.classList.add("bracket-team-arriving");
+      moves.push({ moving, sourceBounds, targetBounds, targetRow });
+    });
+    if (!moves.length && !previousRows.length) return false;
+    previousRows.forEach(({ clone, bounds }) => {
+      clone.classList.add("bracket-placeholder-fade");
+      clone.style.left = `${bounds.left}px`;
+      clone.style.top = `${bounds.top}px`;
+      clone.style.width = `${bounds.width}px`;
+      clone.style.height = `${bounds.height}px`;
+      document.body.append(clone);
+    });
+    window.setTimeout(() => {
+      previousRows.forEach(({ clone, bounds }) => {
+        clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2000, easing: "ease-in-out", fill: "forwards" })
+          .finished.finally(() => clone.remove());
+      });
+      moves.forEach(({ moving, sourceBounds, targetBounds, targetRow }) => {
+        moving.style.left = `${sourceBounds.left}px`;
+        moving.style.top = `${sourceBounds.top}px`;
+        moving.style.width = `${sourceBounds.width}px`;
+        moving.style.height = `${sourceBounds.height}px`;
+        document.body.append(moving);
+        moving.animate([
+          { transform: "translate(0, 0)", opacity: 1 },
+          { transform: `translate(${targetBounds.left - sourceBounds.left}px, ${targetBounds.top - sourceBounds.top}px)`, opacity: 1 }
+        ], { duration: 2000, easing: "cubic-bezier(.2,.72,.2,1)", fill: "forwards" })
+          .finished.finally(() => {
+            moving.remove();
+            targetRow.classList.remove("bracket-team-arriving");
+          });
+      });
+    }, 1000);
+    return true;
   }
   function createBracketColumn(cards) {
     const column = document.createElement("div");
@@ -161,7 +288,7 @@ export function createBracketView(elements) {
     heading.className = "bracket-match-label";
     heading.textContent = label;
     const row = document.createElement("div");
-    row.className = "bracket-team winner";
+    row.className = "bracket-team winner bracket-outcome-team";
     const teamDetails = season.teams.find((team) => team.name === teamName);
     if (teamDetails) row.append(createTeamLogo(teamDetails, "team-logo team-logo-small"));
     const name = document.createElement("span");
@@ -310,7 +437,7 @@ export function createBracketView(elements) {
     const stage = "regional_lcq";
     const outcome = (key, result, fallback) =>
       getBracketOutcome(stage, key, result, region, null, fallback);
-    return createBracketSection(
+    const section = createBracketSection(
       `${region} Last Chance Qualifier`,
       [
         createBracketColumn([
@@ -335,12 +462,9 @@ export function createBracketView(elements) {
           })
         ])
       ],
-      [
-        "Loser of the Upper Final drops into the Lower Final.",
-        "Winner of the Lower Semi advances to the Lower Final."
-      ],
+      [],
       "International Qualifiers",
-      ["Upper Final winner qualifies", "Lower Final winner qualifies"],
+      [],
       [
         createBracketOutcomeCard(
           "Upper Final Qualifier",
@@ -352,6 +476,9 @@ export function createBracketView(elements) {
         )
       ]
     );
+    section.classList.add("bracket-regional-lcq");
+    section.dataset.region = region;
+    return section;
   }
   function internationalGroupBracket(groupName) {
     const groupTeamIds = season.internationalGroups[groupName];
@@ -363,7 +490,7 @@ export function createBracketView(elements) {
     const lowerFinalKey = `group_${groupName}_lower_final`;
     const outcome = (key, result, fallback) =>
       getBracketOutcome(stage, key, result, null, groupName, fallback);
-    return createBracketSection(
+    const section = createBracketSection(
       `Group ${groupName}`,
       [
         createBracketColumn([
@@ -393,9 +520,9 @@ export function createBracketView(elements) {
           })
         ])
       ],
-      ["Losers of both semifinals meet in the Lower Final; the Upper Final loser remains 2nd."],
+      [],
       "Group Placements",
-      ["Upper Final decides 1st / 2nd", "Lower Final decides 3rd / 4th"],
+      [],
       [
         createBracketOutcomeCard("1st Place", outcome(upperFinalKey, "winner", "Winner of Upper Final")),
         createBracketOutcomeCard("2nd Place", outcome(upperFinalKey, "loser", "Loser of Upper Final")),
@@ -403,6 +530,9 @@ export function createBracketView(elements) {
         createBracketOutcomeCard("4th Place", outcome(lowerFinalKey, "loser", "Loser of Lower Final"))
       ]
     );
+    section.classList.add("bracket-international-group");
+    section.dataset.group = groupName;
+    return section;
   }
   function internationalChampionshipBracket() {
     const placements = season.internationalGroups?.placements;
@@ -418,7 +548,7 @@ export function createBracketView(elements) {
     };
     const outcome = (key, result, fallback) =>
       getBracketOutcome(stage, key, result, null, null, fallback);
-    return createBracketSection(
+    const section = createBracketSection(
       "International Championship · 6-Team Bracket",
       [
         createBracketColumn([
@@ -454,9 +584,9 @@ export function createBracketView(elements) {
           })
         ])
       ],
-      ["Loser of the Upper Final drops into the Lower Final."],
+      [],
       "Grand Final",
-      ["Upper Final winner", "Lower Final winner"],
+      [],
       [
         createBracketMatchCard({
           stage, key: keys.final, label: "Best-of-7 · No reset",
@@ -465,13 +595,25 @@ export function createBracketView(elements) {
         })
       ]
     );
+    section.classList.add("bracket-international-championship");
+    return section;
   }
-  function renderBracket(nextSeason) {
+  function renderBracket(nextSeason, { deferUpdate = false, animateAdvancement = false } = {}) {
     season = nextSeason;
-    elements.bracketContent.classList.toggle("regional-playoffs-grid", season.stage === "regional_playoffs");
+    if (deferUpdate) return false;
+    elements.bracketContent.classList.toggle(
+      "regional-playoffs-grid",
+      season.stage === "regional_playoffs" || season.stage === "regional_lcq"
+    );
+    elements.bracketContent.classList.toggle("international-groups-grid", season.stage === "international_groups");
     const userTeam = season.teams.find((team) => team.id === season.userTeamId);
     if (userTeam?.region) elements.bracketContent.dataset.userRegion = userTeam.region;
     else delete elements.bracketContent.dataset.userRegion;
+    const userGroup = season.stage === "international_groups"
+      ? ["A", "B"].find((group) => season.internationalGroups?.[group]?.includes(season.userTeamId))
+      : null;
+    if (userGroup) elements.bracketContent.dataset.userGroup = userGroup;
+    else delete elements.bracketContent.dataset.userGroup;
     let sections = [];
     elements.bracketPanel.hidden = true;
     if (season.stage === "regional_playoffs") {
@@ -485,7 +627,31 @@ export function createBracketView(elements) {
     }
     sections = sections.filter(Boolean);
     if (sections.length === 0) {
-      return;
+      return false;
+    }
+    const previousRows = [];
+    if (animateAdvancement) {
+      const oldCards = [...elements.bracketContent.querySelectorAll(".match-card")];
+      sections.forEach((section) => section.querySelectorAll(".match-card").forEach((newCard) => {
+        const oldCard = oldCards.find((candidate) => getCardKey(candidate) === getCardKey(newCard));
+        if (!oldCard) return;
+        const oldTeams = [...oldCard.querySelectorAll(".match-compact-team")];
+        [...newCard.querySelectorAll(".match-compact-team")].forEach((newRow, index) => {
+          const oldRow = oldTeams[index];
+          if (!newRow.dataset.teamId || !oldRow || oldRow.dataset.teamId) return;
+          const bounds = oldRow.getBoundingClientRect();
+          if (!bounds.width) return;
+          const clone = document.createElement("span");
+          clone.textContent = oldRow.querySelector("strong")?.textContent ?? "";
+          previousRows.push({ clone, bounds });
+        });
+      }));
+      sections.forEach((section) => section.querySelectorAll(".match-card").forEach((card) => {
+        const hasRoundResult = nextSeason.activeRound?.matches.some((match) =>
+          match.key === card.dataset.matchKey && match.result
+        );
+        if (hasRoundResult) card.classList.add("bracket-scores-revealed");
+      }));
     }
     elements.bracketContent.replaceChildren(...sections);
     elements.bracketPanel.hidden = false;
@@ -493,6 +659,9 @@ export function createBracketView(elements) {
     bracketResizeObserver = new ResizeObserver(drawBracketConnections);
     bracketResizeObserver.observe(elements.bracketContent);
     drawBracketConnections();
+    return animateAdvancement
+      ? animateBracketAdvancement(previousRows, nextSeason)
+      : false;
   }
   return renderBracket;
 }

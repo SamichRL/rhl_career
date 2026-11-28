@@ -19,11 +19,16 @@ export function createSeasonController({
   seasonView,
   weekDescription
 }) {
-  function launchSeason(setup, { toRegionals = false } = {}) {
+  function launchSeason(setup, { toRegionals = false, toInternationalPlayoffs = false } = {}) {
     try {
       const season = createSeason(setup);
       if (toRegionals) {
         while (season.stage === "league_play" || season.stage === "league_tiebreak") {
+          simulateCurrentStep(season, Math.random, { forceUserWins: true });
+          continueSeason(season);
+        }
+      } else if (toInternationalPlayoffs) {
+        while (season.stage !== "international_groups") {
           simulateCurrentStep(season, Math.random, { forceUserWins: true });
           continueSeason(season);
         }
@@ -45,7 +50,7 @@ export function createSeasonController({
     if (setup) launchSeason(setup);
   }
 
-  function startPresetSeason({ toRegionals = false } = {}) {
+  function startPresetSeason({ toRegionals = false, toInternationalPlayoffs = false } = {}) {
     try {
       const players = getPlayers();
       if (players.length === 0) throw new Error("The player pool is still loading.");
@@ -61,11 +66,20 @@ export function createSeasonController({
         teamName: "Your Team",
         draft: presetDraft
       });
-      launchSeason(setup, { toRegionals });
+      launchSeason(setup, { toRegionals, toInternationalPlayoffs });
     } catch (error) {
       console.error(error);
       reportError(error);
     }
+  }
+
+  function isTournamentStage(stage) {
+    return [
+      "regional_playoffs",
+      "regional_lcq",
+      "international_groups",
+      "international_championship"
+    ].includes(stage);
   }
 
   function advanceSeason() {
@@ -81,10 +95,39 @@ export function createSeasonController({
           seasonView(season, { updateStandings: false });
           return;
         }
-        const nextMatch = advanceToNextUserMatch(season);
-        if (!nextMatch.round || season.stage === "complete") {
+        if (season.stage === "regional_lcq" && season.stageRoundIndex === 0) {
+          const userRegion = season.teams.find((team) => team.id === season.userTeamId)?.region;
+          const finalists = season.regionalBrackets[userRegion]?.finalists ?? [];
+          if (finalists.includes(season.userTeamId)) {
+            while (season.stage === "regional_lcq") {
+              simulateCurrentStep(season);
+              continueSeason(season);
+            }
+            seasonView(season, { updateStandings: false });
+            return;
+          }
           seasonView(season, { updateStandings: false });
           return;
+        }
+        if (season.stage === "international_groups" && season.stageRoundIndex === 0) {
+          seasonView(season, { updateStandings: false });
+          return;
+        }
+        if (season.stage === "international_championship" && season.stageRoundIndex === 0) {
+          seasonView(season, { updateStandings: false });
+          return;
+        }
+        if (isTournamentStage(season.stage)) {
+          if (!getCurrentRound(season)) {
+            seasonView(season, { updateStandings: false });
+            return;
+          }
+        } else {
+          const nextMatch = advanceToNextUserMatch(season);
+          if (!nextMatch.round || season.stage === "complete") {
+            seasonView(season, { updateStandings: false });
+            return;
+          }
         }
       }
       simulateCurrentStep(season);
