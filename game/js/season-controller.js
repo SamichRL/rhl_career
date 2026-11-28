@@ -75,7 +75,12 @@ export function createSeasonController({
     try {
       const round = getCurrentRound(season);
       if (round.resultsReady) {
+        const leavingLeaguePlay = round.stage === "league_play" || round.stage === "league_tiebreak";
         continueSeason(season);
+        if (leavingLeaguePlay && season.stage === "regional_playoffs") {
+          seasonView(season, { updateStandings: false });
+          return;
+        }
         const nextMatch = advanceToNextUserMatch(season);
         if (!nextMatch.round || season.stage === "complete") {
           seasonView(season, { updateStandings: false });

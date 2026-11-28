@@ -62,6 +62,7 @@ export function createBracketView(elements) {
       season.activeRound.matches.includes(match)
     );
     return createMatchCard(cardMatch, season, {
+      compact: true,
       animate,
       fallbackTeamAName: resolvedTeamA,
       fallbackTeamBName: resolvedTeamB,
@@ -206,10 +207,7 @@ export function createBracketView(elements) {
           })
         ])
       ],
-      [
-        "Losers of the upper semifinals drop into the Losers Semifinal.",
-        "Loser of Winners Final joins the Losers Final."
-      ],
+      [],
       "Regional Grand Final",
       ["Winners Final winner", "Losers Final winner"],
       [

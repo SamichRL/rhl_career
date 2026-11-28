@@ -39,6 +39,12 @@ function makeTeamIdentity(team) {
   return identity;
 }
 
+function getShortTeamName(name) {
+  const trimmedName = name.trim();
+  const words = trimmedName.split(/\s+/).filter(Boolean);
+  return trimmedName.length <= 4 ? trimmedName : words.map((word) => word[0]).join("").toUpperCase().slice(0, 4);
+}
+
 function renderAnimatedScores(cellsA, cellsB, resultNode, games, startWinsA, startWinsB, userOnRight, userIsA, onComplete, gameColumnOffset) {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let winsA = startWinsA;
@@ -93,7 +99,8 @@ export function createMatchCard(match, season, {
   onAnimationComplete = () => {},
   fallbackTeamAName = "TBD",
   fallbackTeamBName = "TBD",
-  fallbackRegion = ""
+  fallbackRegion = "",
+  compact = false
 } = {}) {
   const teamA = season.teams.find((team) => team.id === match.teamAId) ?? {
     id: match.teamAId,
@@ -123,6 +130,27 @@ export function createMatchCard(match, season, {
   label.className = "match-label";
   label.textContent = match.label ?? "Season match";
   card.append(label);
+
+  if (compact) {
+    card.classList.add("match-card-compact");
+    const leftWins = userOnRight ? result?.teamBWins : result?.teamAWins;
+    const rightWins = userOnRight ? result?.teamAWins : result?.teamBWins;
+    for (const [team, wins] of [[leftTeam, leftWins], [rightTeam, rightWins]]) {
+      const row = document.createElement("div");
+      row.className = "match-compact-team";
+      const logo = createTeamLogo(team);
+      if (logo) row.append(logo);
+      const name = document.createElement("strong");
+      name.textContent = getShortTeamName(team.name);
+      const score = document.createElement("span");
+      score.className = "match-compact-score";
+      score.textContent = wins ?? 0;
+      row.append(name, score);
+      card.append(row);
+    }
+    if (animate && result) onAnimationComplete();
+    return card;
+  }
 
   const scoreboard = document.createElement("div");
   scoreboard.className = `match-scoreboard best-of-${bestOf}`;

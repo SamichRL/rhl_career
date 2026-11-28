@@ -8,6 +8,12 @@
     .match-list { display: grid; gap: 4px; }
     .match-card { display: grid; gap: 8px; }
     .match-label { grid-column: 1 / -1; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .match-card-compact { gap: 0; padding: 7px 9px; }
+    .match-card-compact .match-label { padding: 0 0 3px; font-size: 9px; text-transform: none; }
+    .match-compact-team { display: flex; min-width: 0; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding: 2px 0; }
+    .match-compact-team .team-logo { width: 18px; height: 18px; }
+    .match-compact-team strong { overflow: hidden; flex: 1; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .match-compact-score { min-width: 18px; color: var(--gold); font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
     .match-scoreboard {
       --series-width: clamp(50px, 8vw, 78px);
       position: relative;

@@ -64,7 +64,7 @@ export function createSeasonView(elements, teamsByName) {
       const nextWeek = season.currentWeek + 2;
       return nextWeek <= season.leagueWeeks.length
         ? `Simulate week ${nextWeek}`
-        : "Simulate next round";
+        : "Continue to regionals";
     }
     if (
       round.stage === "international_championship" &&
@@ -100,7 +100,9 @@ export function createSeasonView(elements, teamsByName) {
       ? getNextSimulationLabel(round, season)
       : round.stage === "league_play"
         ? `Simulate week ${season.currentWeek + 1}`
-        : "Simulate your match";
+        : round.stage === "regional_playoffs"
+          ? "Simulate next round"
+          : "Simulate your match";
     elements.weekMatches.replaceChildren(...userMatches.map((match) => createMatchCard(match, season, {
       animate: round.resultsReady,
       onAnimationComplete: () => {
